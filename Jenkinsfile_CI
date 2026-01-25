@@ -8,6 +8,12 @@ pipeline {
 
     environment {
         SCANNER_HOME = tool 'sonar-scanner'
+        JFROG_URL   = "trialnxldpi.jfrog.io"
+        DOCKER_REPO = "docker-local"
+        FRONTEND_IMAGE = "frontend"
+        BACKEND_IMAGE  = "backend"
+        IMAGE_TAG = "${BUILD_NUMBER}"
+
     }
     stages {
         stage('Git Checkout') {
@@ -59,43 +65,67 @@ pipeline {
                 sh 'trivy fs --format table -o fs-report.html .'
             }
         }
-        
-        stage('Build-Tag & Push Backend Docker Image') {
+        stage('Build Frontend Docker Image') {
             steps {
-                script {
-                    withDockerRegistry(credentialsId: 'docker-cred') {
-                        dir('api') {
-                            sh 'docker build -t adijaiswal/backend:latest .'
-                            sh 'trivy image --format table -o backend-image-report.html adijaiswal/backend:latest '
-                            sh 'docker push adijaiswal/backend:latest'
-                           
-                        }
-                    }
-                }
+                sh '''
+                  docker build -t $FRONTEND_IMAGE:$IMAGE_TAG ./client
+                '''
             }
-        }  
-            
-        stage('Build-Tag & Push Frontend Docker Image') {
+        }
+
+        stage('Build Backend Docker Image') {
             steps {
-                script {
-                    withDockerRegistry(credentialsId: 'docker-cred') {
-                        dir('client') {
-                            sh 'docker build -t adijaiswal/frontend:latest .'
-                            sh 'trivy image --format table -o frontend-image-report.html adijaiswal/frontend:latest '
-                            sh 'docker push adijaiswal/frontend:latest'
-                        }
-                    }
-                }
+                sh '''
+                  docker build -t $BACKEND_IMAGE:$IMAGE_TAG ./api
+                '''
             }
-             
-        }  
-        stage('Docker Deploy via Compose') {
+        }
+
+        stage('Login to JFrog') {
             steps {
-                script {
-                    sh 'docker-compose up -d'
+                withCredentials([usernamePassword(
+                    credentialsId: 'jfrog-creds',
+                    usernameVariable: 'JFROG_USER',
+                    passwordVariable: 'JFROG_TOKEN'
+                )]) {
+                    sh '''
+                      echo $JFROG_TOKEN | docker login $JFROG_URL \
+                      -u $JFROG_USER --password-stdin
+                    '''
                 }
             }
         }
-            
+
+        stage('Push Frontend Image to JFrog') {
+            steps {
+                sh '''
+                  docker tag $FRONTEND_IMAGE:$IMAGE_TAG \
+                  $JFROG_URL/$DOCKER_REPO/$FRONTEND_IMAGE:$IMAGE_TAG
+
+                  docker push $JFROG_URL/$DOCKER_REPO/$FRONTEND_IMAGE:$IMAGE_TAG
+                '''
+            }
+        }
+
+        stage('Push Backend Image to JFrog') {
+            steps {
+                sh '''
+                  docker tag $BACKEND_IMAGE:$IMAGE_TAG \
+                  $JFROG_URL/$DOCKER_REPO/$BACKEND_IMAGE:$IMAGE_TAG
+
+                  docker push $JFROG_URL/$DOCKER_REPO/$BACKEND_IMAGE:$IMAGE_TAG
+                '''
+            }
+        }
+        stage('Deploy using Docker Compose') {
+            steps {
+                sh '''
+                      export IMAGE_TAG=${BUILD_NUMBER}
+                      docker compose down || true
+                      docker compose pull
+                      docker compose up -d
+                     '''
+                 }
+            }            
     }
 }
