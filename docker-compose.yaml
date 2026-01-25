@@ -1,42 +1,18 @@
-version: '3.8'
+version: "3.8"
 
 services:
-  mysql:
-    image: mysql:8
-    container_name: mysql
-    restart: always
-    environment:
-      MYSQL_ROOT_PASSWORD: Aditya
-      MYSQL_DATABASE: crud_app
-    volumes:
-      - mysql-data:/var/lib/mysql
-      - ./mysql-init:/docker-entrypoint-initdb.d
-    ports:
-      - "3306:3306"
-
   backend:
-    build: ./api
-    container_name: backend-api
-    environment:
-      DB_HOST: mysql
-      DB_USER: root
-      DB_PASSWORD: Aditya
-      DB_NAME: crud_app
-      JWT_SECRET: devopsShackSuperSecretKey
-      RESET_ADMIN_PASS: 'true'
-    depends_on:
-      - mysql
+    image: trialnxldpi.jfrog.io/docker-local/backend:${IMAGE_TAG:-latest}
+    container_name: backend_app
     ports:
       - "5000:5000"
+    restart: always
 
   frontend:
-    build: ./client
-    container_name: frontend-react
+    image: trialnxldpi.jfrog.io/docker-local/frontend:${IMAGE_TAG:-latest}
+    container_name: frontend_app
     ports:
-      - "3000:80"
+      - "3000:3000"
     depends_on:
       - backend
-
-volumes:
-  mysql-data:
-
+    restart: always
