@@ -9,6 +9,7 @@ Once all quality and security checks pass, Docker images for both frontend and b
 
 
 ***
+
 <img width="1891" height="483" alt="image" src="https://github.com/user-attachments/assets/dcc9c78e-f7cc-46b0-b412-5205a576c5ae" />
 The above screenshot shows the SonarQube webhook configuration used to integrate SonarQube with the Jenkins CI/CD pipeline. The webhook is configured to notify Jenkins automatically once the code analysis is completed by SonarQube. After each analysis, SonarQube sends an HTTP POST request with the quality gate result to the Jenkins webhook endpoint, enabling Jenkins to make real-time decisions on whether the pipeline should continue or fail. This integration ensures that quality gate checks are enforced automatically, eliminating manual intervention and improving the reliability of the CI/CD process.
 
